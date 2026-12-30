@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useState, useEffect } from "react";
 import {
   ShieldCheck,
@@ -75,19 +76,38 @@ const FALLBACK_EDITORS: Editor[] = [
 ];
 
 export default function CutMatchHome() {
+  const router = useRouter();
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [editors, setEditors] = useState<Editor[]>(FALLBACK_EDITORS);
   const [selectedFilter, setSelectedFilter] = useState<string>("All");
   const [availabilityFilter, setAvailabilityFilter] = useState<string>("All");
 
   useEffect(() => {
-    async function loadEditors() {
+    async function checkUserAndLoad() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) {
+        router.replace("/login");
+        return;
+      }
+
+      setCheckingAuth(false);
+
       const { data, error } = await supabase.from("editors").select("*");
       if (!error && data && data.length > 0) {
         setEditors(data as Editor[]);
       }
     }
-    loadEditors();
-  }, []);
+    checkUserAndLoad();
+  }, [router]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem("cutmatch_role");
+    router.replace("/login");
+  };
 
   const filteredEditors = editors.filter((editor) => {
     const matchesType =
@@ -115,7 +135,6 @@ export default function CutMatchHome() {
     const currentStatus = current?.availability_status || "open";
     const next = nextStatusMap[currentStatus];
 
-    // UI-ல உடனே அப்டேட் ஆகும்
     setEditors((prev) =>
       prev.map((ed) =>
         ed.id === editorId
@@ -129,7 +148,6 @@ export default function CutMatchHome() {
       )
     );
 
-    // Supabase டேட்டாபேஸிலும் அப்டேட் ஆகும்
     await supabase
       .from("editors")
       .update({
@@ -140,6 +158,14 @@ export default function CutMatchHome() {
       .eq("id", editorId);
   };
 
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-medium text-slate-500">
+        Loading CutMatch...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-slate-900 font-sans">
       {/* Header */}
@@ -149,7 +175,7 @@ export default function CutMatchHome() {
             <Film className="h-5 w-5 text-slate-900" />
             CutMatch
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
               <ShieldCheck className="h-3.5 w-3.5" />
               Escrow Protected
@@ -162,10 +188,17 @@ export default function CutMatchHome() {
             </Link>
             <Link
               href="/order"
-              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               Start Order
             </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition"
+            >
+              Logout
+            </button>
           </div>
         </div>
       </header>
@@ -260,7 +293,7 @@ export default function CutMatchHome() {
                       </span>
                     </div>
 
-                    {/* Live Availability Status Badge (Click Switch to toggle) */}
+                    {/* Live Availability Status Badge */}
                     <div className="flex flex-wrap items-center gap-2">
                       {status === "open" ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 border border-emerald-200">

@@ -1,0 +1,9 @@
+{
+  "name": "CutMatch - Video Editor Marketplace",
+  "short_name": "CutMatch",
+  "description": "Verified video editors with escrow protection",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#0F172A"
+}
